@@ -1,6 +1,3 @@
-from decimal import Decimal
-
-from .logic import CalculadorImpuestos
 from ..models import Orden
 
 
@@ -30,18 +27,19 @@ class OrdenBuilder:
         self._direccion = direccion
         return self
 
-    def build(self) -> Orden:
+    def build(self):
         if not self._libro:
             raise ValueError("Datos insuficientes para crear la orden.")
 
-        total_unitario = CalculadorImpuestos.obtener_total_con_iva(self._libro.precio)
-        total = Decimal(total_unitario) * self._cantidad
+        subtotal = float(self._libro.precio) * self._cantidad
+        total_con_iva = subtotal * 1.19
 
         orden = Orden.objects.create(
             usuario=self._usuario,
             libro=self._libro,
-            total=total,
+            total=total_con_iva,
             direccion_envio=self._direccion,
         )
+
         self.reset()
         return orden

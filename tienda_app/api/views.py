@@ -26,9 +26,9 @@ class CompraAPIView(APIView):
             gateway = PaymentFactory.get_processor()
             servicio = CompraService(procesador_pago=gateway)
             usuario = request.user if request.user.is_authenticated else None
-            resultado = servicio.ejecutar_compra(
+
+            resultado = servicio.ejecutar_proceso_compra(
                 libro_id=datos['libro_id'],
-                cantidad=datos.get('cantidad', 1),
                 direccion=datos['direccion_envio'],
                 usuario=usuario,
             )
@@ -40,8 +40,5 @@ class CompraAPIView(APIView):
                 },
                 status=status.HTTP_201_CREATED,
             )
-
-        except ValueError as e:
-            return Response({'error': str(e)}, status=status.HTTP_409_CONFLICT)
-        except Exception:
-            return Response({'error': 'Error interno'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

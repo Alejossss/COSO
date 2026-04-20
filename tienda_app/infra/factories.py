@@ -12,9 +12,9 @@ class MockPaymentProcessor:
 class PaymentFactory:
     @staticmethod
     def get_processor():
-        provider = os.getenv('PAYMENT_PROVIDER', 'BANCO')
+        provider = os.getenv("PAYMENT_PROVIDER", "BANCO")
 
-        if provider == 'MOCK':
+        if provider == "MOCK":
             return MockPaymentProcessor()
 
         return BancoNacionalProcesador()

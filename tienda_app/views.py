@@ -2,16 +2,12 @@ from django.shortcuts import render
 from django.views import View
 
 from .infra.factories import PaymentFactory
+from .models import Inventario, Libro
 from .services import CompraService
 
 
 class CompraView(View):
-    """
-    CBV: Vista Basada en Clases.
-    Actúa como un "Portero": recibe la petición y delega al servicio.
-    """
-
-    template_name = 'tienda_app/compra.html'
+    template_name = "tienda_app/compra.html"
 
     def setup_service(self):
         gateway = PaymentFactory.get_processor()
@@ -19,20 +15,35 @@ class CompraView(View):
 
     def get(self, request, libro_id):
         servicio = self.setup_service()
-        contexto = servicio.obtener_detalle_producto(libro_id)
+        contexto = servicio.obtener_contexto(libro_id)
         return render(request, self.template_name, contexto)
 
     def post(self, request, libro_id):
         servicio = self.setup_service()
         try:
-            total = servicio.ejecutar_compra(libro_id, cantidad=1)
-            return render(
-                request,
-                self.template_name,
-                {
-                    'mensaje_exito': f"¡Gracias por su compra! Total: ${total}",
-                    'total': total,
-                },
+            total = servicio.ejecutar_proceso_compra(
+                libro_id=libro_id,
+                usuario=request.user if request.user.is_authenticated else None,
+                cantidad=1,
+                direccion="",
             )
+            contexto = servicio.obtener_contexto(libro_id)
+            contexto["mensaje_exito"] = f"¡Gracias por su compra! Total: ${total}"
+            return render(request, self.template_name, contexto)
         except (ValueError, Exception) as e:
-            return render(request, self.template_name, {'error': str(e)}, status=400)
+            contexto = servicio.obtener_contexto(libro_id)
+            contexto["error"] = str(e)
+            return render(request, self.template_name, contexto, status=400)
+
+
+
+class InventarioView(View):
+    template_name = "tienda_app/inventario.html"
+
+    def get(self, request):
+        inventario = Inventario.objects.select_related("libro").all()
+        return render(
+            request,
+            self.template_name,
+            {"inventario": inventario}
+        )

@@ -6,25 +6,23 @@ from .models import Inventario, Libro
 
 
 class CompraService:
-    """
-    SERVICE LAYER: Orquesta la interacción entre el dominio,
-    la infraestructura y la base de datos.
-    """
-
     def __init__(self, procesador_pago):
-        self.procesador_pago = procesador_pago
+        self.procesador = procesador_pago
         self.builder = OrdenBuilder()
 
-    def obtener_detalle_producto(self, libro_id):
+    def obtener_contexto(self, libro_id):
         libro = get_object_or_404(Libro, id=libro_id)
         total = CalculadorImpuestos.obtener_total_con_iva(libro.precio)
-        return {"libro": libro, "total": total}
+        return {
+            "libro": libro,
+            "total": total,
+        }
 
-    def ejecutar_compra(self, libro_id, cantidad=1, direccion="", usuario=None):
+    def ejecutar_proceso_compra(self, libro_id, usuario=None, cantidad=1, direccion=""):
         libro = get_object_or_404(Libro, id=libro_id)
-        inv = get_object_or_404(Inventario, libro=libro)
+        inventario = get_object_or_404(Inventario, libro=libro)
 
-        if inv.cantidad < cantidad:
+        if inventario.cantidad < cantidad:
             raise ValueError("No hay suficiente stock para completar la compra.")
 
         orden = (
@@ -36,12 +34,10 @@ class CompraService:
             .build()
         )
 
-        pago_exitoso = self.procesador_pago.pagar(orden.total)
-        if not pago_exitoso:
-            orden.delete()
-            raise Exception("La transacción fue rechazada por el banco.")
+        if self.procesador.pagar(orden.total):
+            inventario.cantidad -= cantidad
+            inventario.save()
+            return orden.total
 
-        inv.cantidad -= cantidad
-        inv.save()
-
-        return orden.total
+        orden.delete()
+        raise Exception("Error en la pasarela de pagos.")
